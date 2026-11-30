@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.14] - 2026-11-30
+
+- [specs#3358: When scrolling on a published paper, TOC blue banner does not follow the page](https://gitlab.sissamedialab.it/wjs/specs/-/work_items/3358) — fix(toc): update toc scrolling behaviour (!155)
+
 ## [2.1.13] - 2026-11-25
 
 - [specs#3363: Remove "Funding" section from landing  page](https://gitlab.sissamedialab.it/wjs/specs/-/work_items/3363) — feat(sidebar): remove funding from sidebar (!158)
