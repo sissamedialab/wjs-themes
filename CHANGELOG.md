@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.15] - 2026-12-03
+
+- [specs#3407: Imporve visualization of "Accessibility Statement" in all journal footer](https://gitlab.sissamedialab.it/wjs/specs/-/work_items/3407) — feat(footer): reduce left padding to improve footer visualization for long named links (!163)
+- [specs#3421: JCAP: do not show actor's name in news](https://gitlab.sissamedialab.it/wjs/specs/-/work_items/3421) — feat(news): remove author from hp news card (!164)
+- No linked issue — docs(version-control): require rebase-merge and a green pipeline before merging (!162)
+
 ## [2.1.14] - 2026-11-30
 
 - [specs#3358: When scrolling on a published paper, TOC blue banner does not follow the page](https://gitlab.sissamedialab.it/wjs/specs/-/work_items/3358) — fix(toc): update toc scrolling behaviour (!155)
