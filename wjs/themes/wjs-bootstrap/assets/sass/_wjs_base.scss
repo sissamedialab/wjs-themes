@@ -417,7 +417,7 @@ $footer-copyright-bg-color: rgba(51, 51, 51, 0.08);
   }
 
   &__nav {
-    @extend .d-flex, .flex-column, .mt-5, .mt-md-0, .ps-0, .ps-md-5;
+    @extend .d-flex, .flex-column, .mt-5, .mt-md-0, .ps-0, .ps-md-3;
     list-style: none;
 
     &-link {

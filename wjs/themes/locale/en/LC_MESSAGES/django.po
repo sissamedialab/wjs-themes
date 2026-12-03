@@ -1647,8 +1647,8 @@ msgstr ""
 msgid "Posts"
 msgstr ""
 
-#: wjs-bootstrap/templates/journal/homepage_elements/news.html:10
-msgid "on"
+#: wjs-bootstrap/templates/journal/homepage_elements/news.html:13
+msgid "Posted on"
 msgstr ""
 
 #: wjs-bootstrap/templates/journal/homepage_elements/popular.html:4
