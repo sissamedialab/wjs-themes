@@ -7,11 +7,15 @@ from core.files import overwrite_file
 from core.model_utils import DateTimePickerInput, DateTimePickerModelField
 from core.models import File, Galley, SupplementaryFile, XSLFile
 from django import forms
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
+from django.core.exceptions import PermissionDenied
 from django.core.files import File as DjangoFile
 from django.db.models import Q
-from django.http import HttpRequest
+from django.http import FileResponse, Http404, HttpRequest
+from django.urls import path, reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from submission.models import Article
 from typesetting.models import GalleyProofing
@@ -118,41 +122,138 @@ class ArticleSearchMixin:
         return queryset_result, may_have_duplicates
 
 
-class FileProxyForm(FileSaveMixin, forms.ModelForm):
-    label = forms.CharField(label="Label", required=True)
-    file_upload = forms.FileField(label="Upload File", required=True)
+FILE_FORM_LABELS = {"original_filename": _("Filename")}
+FILE_FORM_HELP_TEXTS = {
+    "label": _(
+        "Shown on the site only for some file types: for report files, the report page says which name the site "
+        "shows.",
+    ),
+    "description": _("Not shown on the site."),
+}
 
-    class Meta:
-        model = FileProxy
-        fields = ("original_filename", "description", "owner", "mime_type", "uuid_filename", "privacy")
+
+class BaseFileForm(FileSaveMixin, forms.ModelForm):
+    """Edit a file: label, filename and description, replacing the stored file when a new one is uploaded."""
+
+    file_upload = forms.FileField(label=_("Upload file"), required=False)
+
+    def __init__(self, *args, **kwargs):
+        """Require the upload only when adding a file."""
+        super().__init__(*args, **kwargs)
+        self.fields["file_upload"].required = not self.instance.pk
+
+    def clean_label(self):
+        """Store a blank label as None, so the site falls back to the filename."""
+        return self.cleaned_data.get("label") or None
 
     def save(self, commit=True):
         """
         Save the current instance, handling file uploads if provided.
 
-        If a file is uploaded, it processes and overwrites the file at the appropriate location
-        based on the folder structure derived from the instance's paths.
+        If a file is uploaded for an existing file, it processes and overwrites the file at the appropriate location
+        based on the folder structure derived from the instance's paths: the filename then follows the uploaded file,
+        unless a different one was typed in the same submit. New files are written by the admin instead, because
+        they need the article from the request.
 
         :param commit: Flag to control whether changes are committed immediately
         :type commit: bool
         :return: The saved instance
         :rtype: object
         :raises AttributeError: If instance paths do not support `os.path.dirname`
-        :raises ValueError: If `self.cleaned_data["file_upload"]` is invalid
         :raises OSError: If there is an issue accessing or modifying file paths
         """
-        instance = super().save(commit=False)
-        if self.cleaned_data["file_upload"]:
-            journal = instance.article.journal if instance.article else None
-            self.file_save(instance=instance, file_upload=self.cleaned_data["file_upload"], journal=journal)
-        return instance
+        file_upload = self.cleaned_data.get("file_upload")
+        if self.instance.pk and file_upload:
+            # The form has already set the new values on the instance: replace the stored copy, so that the history
+            # keeps the old filename, label and description.
+            stored = type(self.instance).objects.get(pk=self.instance.pk)
+            journal = stored.article.journal if stored.article else None
+            self.file_save(instance=stored, file_upload=file_upload, journal=journal)
+            self.instance.uuid_filename = stored.uuid_filename
+            self.instance.mime_type = stored.mime_type
+            if "original_filename" not in self.changed_data:
+                self.instance.original_filename = stored.original_filename
+        return super().save(commit=False)
+
+
+class FileProxyForm(BaseFileForm):
+    class Meta:
+        model = FileProxy
+        fields = ("label", "original_filename", "description", "owner", "mime_type", "privacy")
+        labels = FILE_FORM_LABELS
+        help_texts = FILE_FORM_HELP_TEXTS
+
+
+# Types opened in the browser by the File pages' "Open" link: none of them can run scripts.
+INLINE_MIME_TYPES = {"application/pdf", "image/gif", "image/jpeg", "image/png", "text/plain"}
+
+
+def file_open_url(file: File) -> str:
+    """Return the advanced admin URL that opens the current version of ``file`` in the browser."""
+    return reverse("admin:core_file_open", args=[file.pk], current_app=advanced_admin_site.name)
+
+
+class FileOpenMixin:
+    """Add to a File admin a staff-only URL opening the current file, and a link to it on the change page."""
+
+    readonly_fields = ("open_link",)
+
+    def get_urls(self):
+        """Prepend the URL opening the current file."""
+        opts = self.opts
+        return [
+            path(
+                "<path:object_id>/open/",
+                self.admin_site.admin_view(self.open_file),
+                name=f"{opts.app_label}_{opts.model_name}_open",
+            ),
+            *super().get_urls(),
+        ]
+
+    def open_file(self, request: HttpRequest, object_id: str) -> FileResponse:
+        """
+        Serve the current file, under its filename.
+
+        Only types the browser cannot run are opened in the browser (``INLINE_MIME_TYPES``): the others are
+        downloaded, so that an uploaded HTML or SVG file cannot run scripts with the admin's session.
+
+        Raises:
+            Http404: If the file does not exist, is missing on disk or is stored outside its article's folder.
+            PermissionDenied: If the user can neither view nor change files.
+
+        """
+        file = self.get_object(request, object_id)
+        if not file:
+            raise Http404
+        if not self.has_view_or_change_permission(request, file):
+            raise PermissionDenied
+        folder = os.path.realpath(os.path.join(settings.BASE_DIR, "files", "articles", str(file.article_id)))  # noqa: PTH118
+        file_path = os.path.realpath(file.self_article_path())
+        if not file_path.startswith(folder + os.sep) or not os.path.isfile(file_path):  # noqa: PTH113
+            raise Http404
+        mime_type = file.mime_type if file.mime_type and file.mime_type != "unknown" else "application/octet-stream"
+        return FileResponse(
+            open(file_path, "rb"),  # noqa: PTH123
+            content_type=mime_type,
+            as_attachment=mime_type not in INLINE_MIME_TYPES,
+            filename=file.original_filename,
+        )
+
+    @admin.display(description=_("Current file"))
+    def open_link(self, obj: File) -> str:  # noqa: PLR6301
+        """Link to the current file, opening in a new tab."""
+        if not obj or not obj.pk:
+            return "-"
+        return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', file_open_url(obj), _("Open"))
 
 
 @admin.register(FileProxy, site=advanced_admin_site)
-class FileAdmin(ArticleSearchMixin, admin.ModelAdmin):
+class FileAdmin(FileOpenMixin, ArticleSearchMixin, admin.ModelAdmin):
     list_display = ("original_filename", "label", "description")
     search_fields = ("original_filename", "label", "description")
     form = FileProxyForm
+    # The stored name is a path under the article folder: editing it would let an upload write elsewhere.
+    readonly_fields = (*FileOpenMixin.readonly_fields, "uuid_filename")
 
     def get_queryset(self, request):
         """
@@ -447,17 +548,16 @@ class SupplementaryFileAutocompleteAdmin(ArticleSearchMixin, admin.ModelAdmin):
         return False
 
 
-class FileForm(forms.ModelForm):
-    label = forms.CharField(label="Label", required=True)
-    file_upload = forms.FileField(label="Upload File", required=True)
-
+class FileForm(BaseFileForm):
     class Meta:
         model = File
-        fields = ("original_filename", "description", "owner", "privacy")
+        fields = ("label", "original_filename", "description", "owner", "privacy")
+        labels = FILE_FORM_LABELS
+        help_texts = FILE_FORM_HELP_TEXTS
 
 
 @admin.register(File, site=advanced_admin_site)
-class FileAutocompleteAdmin(ArticleSearchMixin, FileSaveMixin, admin.ModelAdmin):
+class FileAutocompleteAdmin(FileOpenMixin, ArticleSearchMixin, FileSaveMixin, admin.ModelAdmin):
     search_fields = ("original_filename", "label", "description")
 
     form = FileForm
