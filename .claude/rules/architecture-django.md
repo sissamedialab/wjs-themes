@@ -43,9 +43,10 @@ curated admin surface into an existing Janeway installation:
   `admin_site.py`), not the default Django admin. `admin.py` registers a curated subset of
   Janeway's own models (`File`, `SupplementaryFile`, `XSLFile`, `Article`, `GalleyProofing`)
   against it with custom `ModelAdmin`s — restricted `has_add_permission`, computed `list_display`
-  columns (e.g. `ArticleAdmin.state`/`pubid`), and (for `FileAdmin`) a custom `ModelForm`
-  (`FileForm`) whose `save()` handles the uploaded-file-to-article-path logic directly, since
-  there is no separate forms/business-logic layer here to delegate to.
+  columns (e.g. `ArticleAdmin.state`/`pubid`), and, for files, two admins (`FileAdmin` on the
+  `FileProxy` proxy, `FileAutocompleteAdmin` on `core.File`) whose forms share `BaseFileForm`: its
+  `save()` replaces the stored file on change, and `FileAutocompleteAdmin.save_model` writes it on
+  add, directly, since there is no separate forms/business-logic layer here to delegate to.
 - **`wjs/themes/context_processors.py`** — the one piece of cross-cutting app logic, injecting
   `WJS_THEMES_VERSION` into every template's context.
 
