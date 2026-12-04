@@ -39,6 +39,7 @@ Bonus:
 {% url 'manage_issues_id' issue.pk as manage_issues_id %}
 {% url 'core_manager_edit_news' news_item.pk as core_manager_edit_news %}
 {% url 'wjs_journal_editors' as wjs_journal_editors %}
+{% url 'wjs-automatic-assignment-audit' as wjs_automatic_assignment_audit %}
 {% url 'wjs_review_typesetter_pending' as wjs_review_typesetter_pending %}
 {% url 'wjs_review_typesetter_workingon' as wjs_review_typesetter_workingon %}
 {% url 'wjs_article_details' article.articleworkflow.pk as wjs_article_details %}
@@ -103,6 +104,11 @@ Bonus:
   {% if user_is_eo_or_director and wjs_journal_editors %}
     <li class="nav-item wjs-nav-item">
       <a class="dropdown-item" href="{{ wjs_journal_editors }}">{% translate "Editor Management" %}</a>
+    </li>
+  {% endif %}
+  {% if user_is_eo_or_director and wjs_automatic_assignment_audit %}
+    <li class="nav-item wjs-nav-item">
+      <a class="dropdown-item" href="{{ wjs_automatic_assignment_audit }}">{% translate "Editor Assignments" %}</a>
     </li>
   {% endif %}
   {% if request.user.is_staff or request.user|is_user_eo %}
