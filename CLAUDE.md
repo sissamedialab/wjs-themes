@@ -32,6 +32,16 @@ It provides one theme plus an "advanced admin" Django app:
   whose extension is created by wjs-submission migration `wjs_submission.0025`. `search_fields` is set in
   `__init__` rather than overridden in `get_search_fields`, because the admin.E040 check for article
   `autocomplete_fields` reads the attribute.
+  Files have two pages: "Files" (`FileAdmin`, on the `FileProxy` proxy) and the `core.File` page
+  (`FileAutocompleteAdmin`), which is where wjs-profile's report pages link (`core/file/<id>/change/`). Both
+  forms extend `BaseFileForm`: uploading on change replaces the stored file (Janeway history keeps the old
+  file and metadata), the uploaded name is used unless a filename is typed in the same submit, and a blank
+  label is saved as empty. The stored name (`uuid_filename`) is read-only on both pages, so an upload
+  cannot be written outside the article folder. `FileOpenMixin` adds an `<id>/open/` URL (`file_open_url(file)`) and an "Open"
+  link: it needs the model's view/change permission, serves only files under `files/articles/<article_id>/`
+  (404 otherwise), inline only for `INLINE_MIME_TYPES`, as a download for anything else (e.g. HTML). The
+  tests for this code live in wjs-profile (`wjs_review/tests/test_advanced_admin_files.py`), since they need
+  its fixtures.
 
 ## Repository layout
 
