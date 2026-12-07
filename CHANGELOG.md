@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.16] - 2026-12-07
+
+- [specs#3433: Advanced admin: improve tools to change editor and reviewer reports](https://gitlab.sissamedialab.it/wjs/specs/-/work_items/3433) — fix(advanced_admin): replace stored file on change and add Open link to File pages (!160)
+- [specs#3266: As director I want to improve UI of editor automatic selection audit](https://gitlab.sissamedialab.it/wjs/specs/-/work_items/3266) — feat(wjs-bootstrap): add the assignment audit link to the user menu (!161)
+- [specs#3523: Allow deployment to T envs even if tests fail](https://gitlab.sissamedialab.it/wjs/specs/-/work_items/3523) — ci: allow deploy to T1-T5 even if tests fail (!165)
+
 ## [2.1.15] - 2026-12-03
 
 - [specs#3407: Imporve visualization of "Accessibility Statement" in all journal footer](https://gitlab.sissamedialab.it/wjs/specs/-/work_items/3407) — feat(footer): reduce left padding to improve footer visualization for long named links (!163)
